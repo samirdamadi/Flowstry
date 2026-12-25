@@ -41,7 +41,7 @@ export function LiveTelemetryCard({
         <button
           type="button"
           onClick={onOpenMoleculeLedger}
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-emerald-500/35 bg-[#070d1d]/84 px-3.5 py-1.5 text-xs shadow-xl backdrop-blur-xl transition hover:border-emerald-400/60"
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-emerald-500/40 bg-[#091022]/90 px-3.5 py-1.5 text-xs shadow-xl backdrop-blur-xl transition hover:border-emerald-400/60"
           title="مشاهده فهرست کامل مولکول‌های این دسته‌گل"
         >
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -80,7 +80,7 @@ export function LiveTelemetryCard({
         drawerOpen ? 'hidden md:flex' : 'flex'
       }`}
     >
-      <div className="pointer-events-auto w-full max-w-[300px] rounded-2xl border border-sky-500/30 bg-[#070d1d]/84 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl md:w-[272px]">
+      <div className="pointer-events-auto w-full max-w-[300px] rounded-2xl border border-sky-500/35 bg-[#091022]/90 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl md:w-[272px]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <span

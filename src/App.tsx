@@ -267,6 +267,14 @@ export default function App() {
     setCameraPresetNonce((n) => n + 1);
   }, []);
 
+  const handleResetDisplaySettings = useCallback(() => {
+    setColorMode('botanical');
+    setRenderMode('hybrid');
+    setAutoRotate(false);
+    setCameraPreset('three-quarter');
+    setCameraPresetNonce((n) => n + 1);
+  }, []);
+
   const handleToggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {
@@ -283,7 +291,7 @@ export default function App() {
   useEffect(() => {
     if (!isUnlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (inspectedMoleculeId) return;
+      if (inspectedMoleculeId || document.querySelector('[aria-modal="true"]')) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
       if (e.code === 'Space') {
@@ -348,6 +356,7 @@ export default function App() {
             }
             onToggleAutoRotate={() => setAutoRotate((v) => !v)}
             onSelectCameraPreset={handleSelectCameraPreset}
+            onResetDisplaySettings={handleResetDisplaySettings}
             onToggleFullscreen={() => void handleToggleFullscreen()}
             onToggleCleanTheater={() => setCleanTheater((v) => !v)}
             onToggleDrawer={() => setDrawerOpen((v) => !v)}
@@ -360,7 +369,7 @@ export default function App() {
                 drawerOpen ? 'hidden md:flex md:pr-[352px]' : 'flex'
               }`}
             >
-              <div className="pointer-events-auto max-w-md rounded-2xl border border-sky-400/25 bg-[#070d1d]/76 px-5 py-3.5 text-center shadow-[0_16px_44px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+              <div className="pointer-events-auto max-w-md rounded-2xl border border-sky-400/30 bg-[#091022]/85 px-5 py-3.5 text-center shadow-[0_16px_44px_rgba(0,0,0,0.6)] backdrop-blur-xl">
                 <div className="inline-flex items-center gap-1.5 text-sky-300">
                   <Sparkles className="h-4 w-4" />
                   <span className="text-base font-bold text-white sm:text-lg">

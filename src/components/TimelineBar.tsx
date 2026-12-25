@@ -129,7 +129,7 @@ export function TimelineBar({
         cleanTheater ? 'opacity-75 hover:opacity-100' : 'opacity-100'
       }`}
     >
-      <div className="pointer-events-auto w-full max-w-xl rounded-2xl border border-slate-700/50 bg-[#070d1d]/88 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.68)] backdrop-blur-xl">
+      <div className="pointer-events-auto w-full max-w-xl rounded-2xl border border-slate-700/60 bg-[#091022]/90 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.68)] backdrop-blur-xl">
         {/* Completed State: Prominent Create Another Bouquet CTA + Quick Actions */}
         {isComplete ? (
           <div className="flex flex-wrap items-center justify-between gap-2">

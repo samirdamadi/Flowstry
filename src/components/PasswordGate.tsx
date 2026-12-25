@@ -140,11 +140,11 @@ export function PasswordGate({ onUnlock }: PasswordGateProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/78 p-4 backdrop-blur-2xl">
-      <div className="w-full max-w-sm rounded-3xl border border-slate-700/50 bg-[#080f21]/92 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.8)] sm:p-7">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 p-4 backdrop-blur-2xl">
+      <div className="w-full max-w-sm rounded-3xl border border-slate-700/70 bg-[#0b1224]/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-7">
         {/* Lab Emblem & Title */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/35 bg-sky-500/12 text-sky-300 shadow-[0_0_28px_rgba(56,189,248,0.22)]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/35 bg-sky-500/15 text-sky-300 shadow-[0_0_28px_rgba(56,189,248,0.22)]">
             <FlaskConical className="h-6 w-6" />
           </div>
 
