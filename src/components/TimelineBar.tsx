@@ -1,5 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
-import { FastForward, Gauge, Pause, Play, RotateCcw } from 'lucide-react';
+import { Atom, FastForward, Pause, Play, Plus, RotateCcw, Sparkles } from 'lucide-react';
 import { MOLECULES_BY_ID } from '../chemistry/molecules';
 import type { SynthesisPlan, SynthesisStep } from '../types/chemistry';
 import { toPersianDigits } from '../utils/prng';
@@ -13,13 +13,14 @@ interface TimelineBarProps {
   hasStarted: boolean;
   selectionChanged: boolean;
   speed: number;
-  activeStep: SynthesisStep | null;
   cleanTheater: boolean;
   onTogglePlay: () => void;
   onReplay: () => void;
   onSkipToFinal: () => void;
   onChangeSpeed: (speed: number) => void;
   onScrub: (progress: number) => void;
+  onCreateAnother: () => void;
+  onOpenMolecules: () => void;
 }
 
 export function TimelineBar({
@@ -29,13 +30,14 @@ export function TimelineBar({
   hasStarted,
   selectionChanged,
   speed,
-  activeStep,
   cleanTheater,
   onTogglePlay,
   onReplay,
   onSkipToFinal,
   onChangeSpeed,
   onScrub,
+  onCreateAnother,
+  onOpenMolecules,
 }: TimelineBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [hoverInfo, setHoverInfo] = useState<{ pct: number; step: SynthesisStep } | null>(null);
@@ -74,6 +76,9 @@ export function TimelineBar({
     };
   }, []);
 
+  // Keep viewport serene before synthesis starts — Timeline appears once user starts building!
+  if (!hasStarted) return null;
+
   const endSliderDrag = (e: ReactPointerEvent<HTMLDivElement>, forceClearHover: boolean) => {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
@@ -104,7 +109,6 @@ export function TimelineBar({
     const el = trackRef.current;
     if (!el) return progress;
     const rect = el.getBoundingClientRect();
-    // Timeline fills left-to-right for universal scientific playback clarity
     const ratio = (clientX - rect.left) / Math.max(1, rect.width);
     return Math.max(0, Math.min(1, ratio));
   };
@@ -117,112 +121,111 @@ export function TimelineBar({
   };
 
   const pct = Math.round(progress * 100);
-  const elapsedSec = (progress * plan.totalDurationSeconds).toFixed(1);
-  const totalSec = plan.totalDurationSeconds.toFixed(1);
-
-  const playLabel = isPlaying
-    ? 'توقف موقت'
-    : progress >= 0.999
-      ? selectionChanged
-        ? 'سنتز جدید'
-        : 'پخش مجدد'
-      : hasStarted
-        ? 'ادامه'
-        : 'شروع سنتز';
-
-  const playTitle = isPlaying
-    ? 'توقف موقت (Space)'
-    : progress >= 0.999
-      ? selectionChanged
-        ? 'شروع سنتز ترکیب جدید (Space)'
-        : 'پخش مجدد سنتز از ابتدا (Space)'
-      : hasStarted
-        ? 'ادامه سنتز (Space)'
-        : 'شروع سنتز دسته‌گل (Space)';
+  const isComplete = progress >= 0.998;
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 transition-opacity ${
-        cleanTheater ? 'opacity-80 hover:opacity-100' : 'opacity-100'
+      className={`pointer-events-none fixed inset-x-0 bottom-3.5 z-30 flex justify-center px-3 transition-opacity ${
+        cleanTheater ? 'opacity-75 hover:opacity-100' : 'opacity-100'
       }`}
     >
-      <div className="pointer-events-auto w-full max-w-3xl rounded-2xl border border-slate-700/50 bg-[#070d1d]/88 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-xl">
-        {/* Top Row: Playback Controls + Active Chapter + Speed + Skip */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {/* Play / Pause */}
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.35)] transition hover:bg-sky-400 active:scale-[0.98]"
-              title={playTitle}
-            >
-              {isPlaying ? (
-                <>
-                  <Pause className="h-3.5 w-3.5 fill-current" />
-                  <span>{playLabel}</span>
-                </>
+      <div className="pointer-events-auto w-full max-w-xl rounded-2xl border border-slate-700/50 bg-[#070d1d]/88 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.68)] backdrop-blur-xl">
+        {/* Completed State: Prominent Create Another Bouquet CTA + Quick Actions */}
+        {isComplete ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectionChanged ? (
+                <button
+                  type="button"
+                  onClick={onTogglePlay}
+                  className="flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-sky-500 via-cyan-400 to-emerald-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-[0_0_22px_rgba(56,189,248,0.38)] transition hover:brightness-110 active:scale-[0.98]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>سنتز دسته‌گل انتخاب‌شده</span>
+                </button>
               ) : (
-                <>
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  <span>{playLabel}</span>
-                </>
+                <button
+                  type="button"
+                  onClick={onCreateAnother}
+                  className="flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-sky-500 via-cyan-400 to-emerald-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-[0_0_22px_rgba(56,189,248,0.38)] transition hover:brightness-110 active:scale-[0.98]"
+                >
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
+                  <span>ساخت دسته‌گل جدید</span>
+                </button>
               )}
-            </button>
 
-            {/* Replay from 0% (Zero recomputation from cache) */}
-            <button
-              type="button"
-              onClick={onReplay}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-900/80 text-slate-300 transition hover:border-sky-400/50 hover:text-white"
-              title="پخش مجدد الگوی قطعی از ابتدا"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={onReplay}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/80 px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:border-sky-400/50 hover:text-white"
+                title="پخش مجدد همین دسته‌گل از حافظه قطعی"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>پخش مجدد</span>
+              </button>
 
-            {/* Skip directly to completed 3D bouquet */}
-            <button
-              type="button"
-              onClick={onSkipToFinal}
-              disabled={progress >= 0.999 && !selectionChanged}
-              className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-40"
-              title="پرش مستقیم به نتیجه نهایی سه‌بعدی"
-            >
-              <FastForward className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">نتیجه نهایی</span>
-            </button>
+              {!cleanTheater && (
+                <button
+                  type="button"
+                  onClick={onOpenMolecules}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/80 px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:border-sky-400/50 hover:text-white"
+                  title="بررسی مولکول‌های سازنده این دسته‌گل"
+                >
+                  <Atom className="h-3.5 w-3.5 text-sky-400" />
+                  <span className="hidden sm:inline">مولکول‌ها</span>
+                </button>
+              )}
+            </div>
+
+            <span className="hidden text-[11px] text-slate-400 sm:inline">
+              برای چرخش سه‌بعدی بکشید
+            </span>
           </div>
+        ) : (
+          /* Active Synthesis State: Clean Playback, Skip & Speed Controls */
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.32)] transition hover:bg-sky-400 active:scale-[0.98]"
+                title={isPlaying ? 'توقف موقت (Space)' : 'ادامه سنتز (Space)'}
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5 fill-current" />
+                    <span>توقف</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>ادامه</span>
+                  </>
+                )}
+              </button>
 
-          {/* Center status pill */}
-          <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-2 text-xs md:flex">
-            {progress >= 0.999 ? (
-              <span className="truncate font-semibold text-emerald-300">
-                سنتز کامل شد · آزادانه بچرخانید و بررسی کنید
-              </span>
-            ) : activeStep && hasStarted ? (
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: activeStep.color }}
-                />
-                <span className="truncate font-semibold text-slate-100">
-                  {activeStep.titleFa}
-                </span>
-                <span dir="ltr" className="shrink-0 font-mono text-[11px] text-sky-300">
-                  {MOLECULES_BY_ID[activeStep.moleculeId]?.formula}
-                </span>
-              </div>
-            ) : (
-              <span className="truncate text-slate-400">
-                آماده سنتز {toPersianDigits(plan.steps.length)} مرحله مولکولی قطعی
-              </span>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={onReplay}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-900/80 text-slate-300 transition hover:border-sky-400/50 hover:text-white"
+                title="پخش مجدد از ابتدا"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
 
-          {/* Speed Control Selector (Slow down 0.25x / 0.5x — Normal 1x — Speed up 2x / 4x) */}
-          <div className="flex items-center gap-1 rounded-xl border border-slate-700/60 bg-slate-900/80 p-0.5">
-            <Gauge className="mx-1 h-3.5 w-3.5 text-slate-400" />
-            <div dir="ltr" className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={onSkipToFinal}
+                className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/25"
+                title="پرش مستقیم به نتیجه نهایی سه‌بعدی"
+              >
+                <FastForward className="h-3.5 w-3.5" />
+                <span>نتیجه نهایی</span>
+              </button>
+            </div>
+
+            {/* Compact Speed Selector */}
+            <div dir="ltr" className="flex items-center gap-0.5 rounded-xl border border-slate-700/60 bg-slate-900/80 p-0.5">
               {SPEED_OPTIONS.map((sp) => (
                 <button
                   key={sp}
@@ -240,11 +243,11 @@ export function TimelineBar({
               ))}
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Interactive Colored Molecular-Chapter Scrubber Track */}
-        <div className="mt-2.5 flex items-center gap-2.5">
-          <span dir="ltr" className="w-10 text-left font-mono text-[11px] text-slate-300">
+        {/* Sleek Color-Coded Molecular Chapter Scrubber */}
+        <div className="mt-2 flex items-center gap-2.5">
+          <span dir="ltr" className="w-9 text-left font-mono text-[10.5px] text-slate-400">
             {toPersianDigits(pct)}٪
           </span>
 
@@ -257,7 +260,7 @@ export function TimelineBar({
             aria-valuemax={100}
             aria-valuenow={pct}
             tabIndex={0}
-            className="relative flex h-5 flex-1 cursor-pointer touch-none select-none items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 focus-visible:rounded-full"
+            className="relative flex h-5 flex-1 cursor-pointer touch-none select-none items-center focus:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-sky-400/70"
             onKeyDown={(e) => {
               const step = e.shiftKey ? 0.1 : 0.02;
               if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
@@ -309,7 +312,6 @@ export function TimelineBar({
               if (activePointerIdRef.current === null) setHoverInfo(null);
             }}
           >
-            {/* Hover Molecular Chapter Tooltip */}
             {hoverInfo && (
               <div
                 dir="rtl"
@@ -323,8 +325,7 @@ export function TimelineBar({
               </div>
             )}
 
-            {/* Background segmented chapters */}
-            <div className="relative flex h-2 w-full overflow-hidden rounded-full bg-slate-800/90 ring-1 ring-slate-700/60">
+            <div className="relative flex h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90 ring-1 ring-slate-700/50">
               {plan.steps.map((st) => {
                 const widthPct = (st.tEnd - st.tStart) * 100;
                 const fillRatio = Math.max(
@@ -334,7 +335,7 @@ export function TimelineBar({
                 return (
                   <div
                     key={st.index}
-                    className="relative h-full border-r border-slate-950/70 last:border-r-0"
+                    className="relative h-full border-r border-slate-950/60 last:border-r-0"
                     style={{ width: `${widthPct}%` }}
                   >
                     <div
@@ -349,16 +350,11 @@ export function TimelineBar({
               })}
             </div>
 
-            {/* Playhead handle */}
             <div
-              className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.9)]"
+              className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.9)]"
               style={{ left: `${progress * 100}%` }}
             />
           </div>
-
-          <span dir="ltr" className="hidden w-20 text-right font-mono text-[10px] text-slate-400 sm:inline">
-            {elapsedSec}s / {totalSec}s
-          </span>
         </div>
       </div>
     </div>

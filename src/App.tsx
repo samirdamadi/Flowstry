@@ -17,8 +17,9 @@ import { FLOWERS_BY_ID } from './chemistry/flowers';
 import { HeaderBar } from './components/HeaderBar';
 import { LiveTelemetryCard } from './components/LiveTelemetryCard';
 import { MoleculeInspectorModal } from './components/MoleculeInspectorModal';
+import { PasswordGate, readSessionUnlocked } from './components/PasswordGate';
 import { TimelineBar } from './components/TimelineBar';
-import { WorkshopPanel } from './components/WorkshopPanel';
+import { WorkshopPanel, type WorkshopTab } from './components/WorkshopPanel';
 import { BouquetScene } from './scene/BouquetScene';
 import type {
   CameraPreset,
@@ -26,7 +27,6 @@ import type {
   FlowerId,
   RenderMode,
 } from './types/chemistry';
-import { toPersianDigits } from './utils/prng';
 
 class SceneErrorBoundary extends Component<
   { children: ReactNode },
@@ -72,6 +72,8 @@ class SceneErrorBoundary extends Component<
 const DEFAULT_MASK = 1 | 2 | 8;
 
 export default function App() {
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => readSessionUnlocked());
+
   const [selectedMask, setSelectedMask] = useState<number>(DEFAULT_MASK);
   const [synthesizedMask, setSynthesizedMask] = useState<number>(DEFAULT_MASK);
   const [hasStarted, setHasStarted] = useState<boolean>(false);
@@ -87,6 +89,7 @@ export default function App() {
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
 
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  const [workshopTab, setWorkshopTab] = useState<WorkshopTab>('flowers');
   const [cleanTheater, setCleanTheater] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
@@ -100,7 +103,6 @@ export default function App() {
   const speedRef = useRef<number>(1);
   const hasStartedRef = useRef<boolean>(false);
   const synthesizedMaskRef = useRef<number>(DEFAULT_MASK);
-  // Tracks which combination masks have already been synthesized in this session (StrictMode-safe cache badge)
   const synthesizedMasksRef = useRef<Set<number>>(new Set());
 
   // Keep previewed activeMask synced with selectedMask before the first synthesis starts
@@ -163,10 +165,8 @@ export default function App() {
     setProgress(0);
     setHasStarted(true);
     setIsPlaying(true);
-    // On narrow mobile screens, automatically tuck the drawer away so the live 3D synthesis shines unobstructed
-    if (window.innerWidth < 768) {
-      setDrawerOpen(false);
-    }
+    // Automatically tuck the drawer away so the live 3D molecular bouquet fills the viewport cleanly
+    setDrawerOpen(false);
   }, []);
 
   const handleStartSynthesis = useCallback(() => {
@@ -176,6 +176,20 @@ export default function App() {
   const handleReplay = useCallback(() => {
     launchSynthesis(activeMask);
   }, [launchSynthesis, activeMask]);
+
+  const handleCreateAnother = useCallback(() => {
+    setHighlightMoleculeId(null);
+    setHighlightFlowerId(null);
+    setWorkshopTab('flowers');
+    setCleanTheater(false);
+    setDrawerOpen(true);
+  }, []);
+
+  const handleOpenMolecules = useCallback(() => {
+    setWorkshopTab('molecules');
+    setCleanTheater(false);
+    setDrawerOpen(true);
+  }, []);
 
   const handleTogglePlay = useCallback(() => {
     if (hasStartedRef.current && isPlayingRef.current) {
@@ -210,9 +224,7 @@ export default function App() {
     isPlayingRef.current = false;
     setProgress(1);
     setIsPlaying(false);
-    if (window.innerWidth < 768) {
-      setDrawerOpen(false);
-    }
+    setDrawerOpen(false);
   }, [selectedMask]);
 
   const handleScrub = useCallback(
@@ -226,9 +238,7 @@ export default function App() {
         setIsCacheReplay(wasSynthesizedBefore);
         setSynthesizedMask(selectedMask);
         setHasStarted(true);
-        if (window.innerWidth < 768) {
-          setDrawerOpen(false);
-        }
+        setDrawerOpen(false);
       }
       progressRef.current = clamped;
       setProgress(clamped);
@@ -265,13 +275,13 @@ export default function App() {
         await document.exitFullscreen();
       }
     } catch {
-      // Fallback gracefully to unobstructed theater view if Fullscreen API is blocked
       setCleanTheater((v) => !v);
     }
   }, []);
 
-  // Keyboard shortcuts (Space = Play/Pause, F = Fullscreen)
+  // Keyboard shortcuts (Space = Play/Pause, F = Fullscreen) — active only after unlock
   useEffect(() => {
+    if (!isUnlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (inspectedMoleculeId) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -286,7 +296,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleFullscreen, handleTogglePlay, inspectedMoleculeId]);
+  }, [handleToggleFullscreen, handleTogglePlay, inspectedMoleculeId, isUnlocked]);
 
   return (
     <div className="relative h-screen supports-[height:100dvh]:h-dvh w-screen overflow-hidden bg-[#050811] text-slate-100 select-none">
@@ -306,119 +316,139 @@ export default function App() {
             autoRotate={autoRotate}
             highlightMoleculeId={highlightMoleculeId}
             highlightFlowerId={highlightFlowerId}
-            showHeroLabel={hasStarted && !cleanTheater}
+            showHeroLabel={isUnlocked && hasStarted && !cleanTheater}
             isComplete={isComplete}
             onProgressTick={handleProgressTick}
           />
         </SceneErrorBoundary>
       </main>
 
-      {/* Top Academic Header Bar */}
-      <HeaderBar
-        activeMask={activeMask}
-        fingerprint={plan.fingerprint}
-        fromCache={hasStarted && isCacheReplay}
-        colorMode={colorMode}
-        renderMode={renderMode}
-        autoRotate={autoRotate}
-        cameraPreset={cameraPreset}
-        isFullscreen={isFullscreen}
-        cleanTheater={cleanTheater}
-        drawerOpen={drawerOpen}
-        onToggleColorMode={() =>
-          setColorMode((m) => (m === 'botanical' ? 'cpk' : 'botanical'))
-        }
-        onToggleRenderMode={() =>
-          setRenderMode((m) => (m === 'hybrid' ? 'pure-molecular' : 'hybrid'))
-        }
-        onToggleAutoRotate={() => setAutoRotate((v) => !v)}
-        onSelectCameraPreset={handleSelectCameraPreset}
-        onToggleFullscreen={() => void handleToggleFullscreen()}
-        onToggleCleanTheater={() => setCleanTheater((v) => !v)}
-        onToggleDrawer={() => setDrawerOpen((v) => !v)}
-      />
+      {/* Lab Entry Password Gate */}
+      {!isUnlocked ? (
+        <PasswordGate onUnlock={() => setIsUnlocked(true)} />
+      ) : (
+        <>
+          {/* Streamlined Top Bar ("FlowerLab" + Settings Popover + Theater + Fullscreen) */}
+          <HeaderBar
+            activeMask={activeMask}
+            fingerprint={plan.fingerprint}
+            fromCache={hasStarted && isCacheReplay}
+            colorMode={colorMode}
+            renderMode={renderMode}
+            autoRotate={autoRotate}
+            cameraPreset={cameraPreset}
+            isFullscreen={isFullscreen}
+            cleanTheater={cleanTheater}
+            drawerOpen={drawerOpen}
+            onToggleColorMode={() =>
+              setColorMode((m) => (m === 'botanical' ? 'cpk' : 'botanical'))
+            }
+            onToggleRenderMode={() =>
+              setRenderMode((m) => (m === 'hybrid' ? 'pure-molecular' : 'hybrid'))
+            }
+            onToggleAutoRotate={() => setAutoRotate((v) => !v)}
+            onSelectCameraPreset={handleSelectCameraPreset}
+            onToggleFullscreen={() => void handleToggleFullscreen()}
+            onToggleCleanTheater={() => setCleanTheater((v) => !v)}
+            onToggleDrawer={() => setDrawerOpen((v) => !v)}
+          />
 
-      {/* Pre-Start Subtle Floating Center Callout over Ready Lab Vessel */}
-      {!hasStarted && !cleanTheater && (
-        <div
-          className={`pointer-events-none fixed inset-x-0 top-[4.6rem] z-10 justify-center px-4 ${
-            drawerOpen ? 'hidden lg:flex' : 'flex'
-          }`}
-        >
-          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-sky-400/35 bg-[#070d1d]/82 px-4 py-2 shadow-2xl backdrop-blur-xl">
-            <Sparkles className="h-4 w-4 text-sky-400" />
-            <span className="text-xs font-medium text-slate-200">
-              ترکیب{' '}
-              <strong className="text-sky-300">#{toPersianDigits(selectedMask)}</strong> از
-              ۶۳ آماده سنتز مولکولی است
-            </span>
-            <button
-              type="button"
-              onClick={handleStartSynthesis}
-              className="rounded-full bg-sky-500 px-3 py-1 text-xs font-bold text-slate-950 transition hover:bg-sky-400"
+          {/* Welcoming Greeting over Open 3D Stage upon Entry (before first synthesis starts) */}
+          {!hasStarted && !cleanTheater && (
+            <div
+              className={`pointer-events-none fixed inset-x-0 top-[5.25rem] z-10 justify-center px-4 transition-all ${
+                drawerOpen ? 'hidden md:flex md:pr-[352px]' : 'flex'
+              }`}
             >
-              شروع سنتز
-            </button>
-          </div>
-        </div>
+              <div className="pointer-events-auto max-w-md rounded-2xl border border-sky-400/25 bg-[#070d1d]/76 px-5 py-3.5 text-center shadow-[0_16px_44px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+                <div className="inline-flex items-center gap-1.5 text-sky-300">
+                  <Sparkles className="h-4 w-4" />
+                  <span className="text-base font-bold text-white sm:text-lg">
+                    دسته گلت رو با سلیقه خودت بساز!
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  گل‌های دلخواهت را از کارگاه انتخاب کن تا از مولکول‌های حقیقی در فضای سه‌بعدی ساخته شوند.
+                </p>
+                {!drawerOpen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkshopTab('flowers');
+                      setDrawerOpen(true);
+                    }}
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-sky-400"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>انتخاب گل‌ها</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Right Workshop Drawer (Clean Flower Selection + Academic Molecular Ledger) */}
+          {!cleanTheater && (
+            <WorkshopPanel
+              open={drawerOpen}
+              tab={workshopTab}
+              showTimeline={hasStarted}
+              selectedMask={selectedMask}
+              activeMask={activeMask}
+              hasStarted={hasStarted}
+              plan={plan}
+              progress={progress}
+              highlightMoleculeId={highlightMoleculeId}
+              highlightFlowerId={highlightFlowerId}
+              onTabChange={setWorkshopTab}
+              onToggleFlower={handleToggleFlower}
+              onSelectPreset={handleSelectPreset}
+              onStartSynthesis={handleStartSynthesis}
+              onHighlightMolecule={setHighlightMoleculeId}
+              onHighlightFlower={setHighlightFlowerId}
+              onInspectMolecule={setInspectedMoleculeId}
+              onClose={() => setDrawerOpen(false)}
+            />
+          )}
+
+          {/* Minimal Active Molecule Card / Completion Badge */}
+          {!cleanTheater && (
+            <LiveTelemetryCard
+              plan={plan}
+              activeStep={activeStep}
+              progress={progress}
+              hasStarted={hasStarted}
+              drawerOpen={drawerOpen}
+              onInspectMolecule={setInspectedMoleculeId}
+              onOpenMoleculeLedger={handleOpenMolecules}
+            />
+          )}
+
+          {/* Bottom Playback Dock & Completion "Create Another Bouquet" Action */}
+          <TimelineBar
+            plan={plan}
+            progress={progress}
+            isPlaying={isPlaying}
+            hasStarted={hasStarted}
+            selectionChanged={selectionChanged}
+            speed={speed}
+            cleanTheater={cleanTheater}
+            onTogglePlay={handleTogglePlay}
+            onReplay={handleReplay}
+            onSkipToFinal={handleSkipToFinal}
+            onChangeSpeed={handleChangeSpeed}
+            onScrub={handleScrub}
+            onCreateAnother={handleCreateAnother}
+            onOpenMolecules={handleOpenMolecules}
+          />
+
+          {/* Interactive 3D Molecular Structure Inspector Modal */}
+          <MoleculeInspectorModal
+            moleculeId={inspectedMoleculeId}
+            onClose={() => setInspectedMoleculeId(null)}
+          />
+        </>
       )}
-
-      {/* Right Workshop Drawer (Species Selection + Molecular Ledger) */}
-      {!cleanTheater && (
-        <WorkshopPanel
-          open={drawerOpen}
-          selectedMask={selectedMask}
-          activeMask={activeMask}
-          hasStarted={hasStarted}
-          plan={plan}
-          progress={progress}
-          highlightMoleculeId={highlightMoleculeId}
-          highlightFlowerId={highlightFlowerId}
-          onToggleFlower={handleToggleFlower}
-          onSelectPreset={handleSelectPreset}
-          onStartSynthesis={handleStartSynthesis}
-          onHighlightMolecule={setHighlightMoleculeId}
-          onHighlightFlower={setHighlightFlowerId}
-          onInspectMolecule={setInspectedMoleculeId}
-          onClose={() => setDrawerOpen(false)}
-        />
-      )}
-
-      {/* Top-Left Live Molecular Telemetry / Synthesis Certificate Card (plus compact mobile banner) */}
-      {!cleanTheater && (
-        <LiveTelemetryCard
-          plan={plan}
-          activeStep={activeStep}
-          progress={progress}
-          hasStarted={hasStarted}
-          fromCache={isCacheReplay}
-          drawerOpen={drawerOpen}
-          onInspectMolecule={setInspectedMoleculeId}
-        />
-      )}
-
-      {/* Bottom Interactive Playback & Speed Sequencer Bar */}
-      <TimelineBar
-        plan={plan}
-        progress={progress}
-        isPlaying={isPlaying}
-        hasStarted={hasStarted}
-        selectionChanged={selectionChanged}
-        speed={speed}
-        activeStep={activeStep}
-        cleanTheater={cleanTheater}
-        onTogglePlay={handleTogglePlay}
-        onReplay={handleReplay}
-        onSkipToFinal={handleSkipToFinal}
-        onChangeSpeed={handleChangeSpeed}
-        onScrub={handleScrub}
-      />
-
-      {/* Interactive 3D Molecular Structure Inspector Modal */}
-      <MoleculeInspectorModal
-        moleculeId={inspectedMoleculeId}
-        onClose={() => setInspectedMoleculeId(null)}
-      />
     </div>
   );
 }
